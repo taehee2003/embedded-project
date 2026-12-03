@@ -69,6 +69,8 @@ lava = lava.resize((240, 15))
 
 monster = Image.open("assets/monster.png").convert("RGBA")
 monster.thumbnail((30, 30))
+monster_width = monster.width // 2
+monster_height = monster.height // 2
 
 # 스테이지 별 배경
 STAGE_PILLARS = [
@@ -85,7 +87,7 @@ STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height
 STAGE_DOOR = [(2, 3), (5, 160 - 30)]
 
 def game_stage(n):
-    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap
+    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_y, monster_dy
     stage = n
     PILLARS = STAGE_PILLARS[n-1]
     door_x, door_y = STAGE_DOOR[n-1] 
@@ -96,6 +98,11 @@ def game_stage(n):
     stand = 0
     timer = 0.0
     trap = False
+    monster_x = random.randint(30, 90)
+    monster_x2 = random.randint(110, 170)
+    monster_dx = random.choice([1, -1])
+    monster_y = 160 - monster.height
+    monster_dy = 0
 
 
 
@@ -178,6 +185,9 @@ while True:
         if not JUMP.value and On_ground:
             Velocity = - 6.0
             On_ground = False
+            if stage == 2:
+                if monster_y + monster_height >= 160:
+                    monster_vy = -5.0
 
         if stand == 2 and On_ground == False and trap == False:
             Pillar_on[3] = False
@@ -203,9 +213,17 @@ while True:
                     stand = i
                     break
             i += 1
+        
 
         if player[0] + player_width > door_x and player[0] - player_width < door_x:
             game_stage(2)
+
+        player_left = player[0] - player_width
+        player_right = player[0] + player_width
+        player_top = player[1] - player_height
+        player_bottom = player[1] + player_height
+
+
  
         # 떨어졌을 때
         if after_feet >= 230:
@@ -238,7 +256,20 @@ while True:
         if stage == 1:
             img.paste(lava, (0, 240 - 15), lava)
         if stage == 2:
-            img.paste(monster, (50, 160 - 30), monster)
+            monster_x += monster_dx * 3
+            if monster_x - monster_width > 200:
+                monster_dx = -1
+            if monster_x - monster_width < 20:
+                monster_dx = 1
+
+            monster_x2 += monster_dx * -2
+            if monster_x2 - monster_width > 200:
+                monster_dx2 = -1
+            if monster_x2 - monster_width < 20:
+                monster_dx2 = 1
+            
+            img.paste(monster, (int(monster_x), 160 - monster.height), monster)
+            img.paste(monster, (int(monster_x2), 160 - monster.height), monster)
       
         
 
