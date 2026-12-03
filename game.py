@@ -89,10 +89,11 @@ STAGE_PILLARS = [
 
     [(0,160, W)],
 
-    [[0, 180, W]]
+    [(0, 180, W)]
 ]
 STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height), (20, 180 - player_height)]
 STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30)]
+BLOCK= [(60, 140, 75, 155)]
 
 def game_stage(n):
     global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2, monster_alive, monster2_alive
@@ -237,6 +238,19 @@ while True:
                     stand = i
                     break
             i += 1
+
+        # 블럭 밟는 판정
+        if stage == 3:
+            for bx1, by1, bx2, by2 in BLOCK:
+                on_block = player[0] + player_width > bx1 and player[0] - player_width < bx2
+                if on_block and Velocity >= 0 and before_feet <= by1 and after_feet >= by1:
+                    player[1] = by1 - player_height
+                    Velocity = -10.0
+                    On_ground = False
+                elif on_block and Velocity < 0 and by1 < player[1] - player_height < by2:
+                    player[1] = by2 + player_height
+                    Velocity = 0.0
+    
         
 
         if player[0] + player_width > door_x and player[0] - player_width < door_x:
@@ -330,6 +344,8 @@ while True:
     else:
         if stage == 3:
             draw.rectangle((0, 0, W, H), fill=(120, 20, 25))
+            for bx1, by1, bx2, by2 in BLOCK:
+                draw.rectangle((bx1, by1, bx2, by2), fill=(230, 190, 40), outline=(90, 60, 10))
             img.paste(boss, (int(W/2 - boss_width), int(160 - boss_height)), boss)
         else:
             draw.rectangle((0, 0, W, H), fill=(100, 100, 100))
