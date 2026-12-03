@@ -82,12 +82,14 @@ STAGE_PILLARS = [
     (0, 30, 30)],
 
     [(0,160, W)],
+
+    [[0, 180, W]]
 ]
-STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height)]
-STAGE_DOOR = [(2, 3), (5, 160 - 30)]
+STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height), (20, 180 - player_height)]
+STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30)]
 
 def game_stage(n):
-    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_y, monster_dy
+    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2
     stage = n
     PILLARS = STAGE_PILLARS[n-1]
     door_x, door_y = STAGE_DOOR[n-1] 
@@ -101,8 +103,11 @@ def game_stage(n):
     monster_x = random.randint(30, 90)
     monster_x2 = random.randint(110, 170)
     monster_dx = random.choice([1, -1])
+    monster_dx2 = random.choice([1, -1])
     monster_y = 160 - monster.height
+    monster_y2 = 160 - monster.height
     monster_dy = 0
+    monster_dy2 = 0
 
 
 
@@ -114,6 +119,7 @@ def reset_game():
     stand = 0
     Pillar_on = [True, True, True, True, True, True]
     timer = 0.0
+    dead_timer = 0.0
     trap = False
     game_stage(1)
 
@@ -139,7 +145,9 @@ while True:
         
         # 사망 화면
         if mode == "dead":
-            if any_button():
+            if dead_timer > 0:
+                dead_timer -= STEP
+            elif any_button():
                 title_pressed = True
             elif title_pressed:
                 title_pressed = False
@@ -167,6 +175,7 @@ while True:
         elif dx < 0:
             facing = 1
 
+
         # 기둥 옆면 충돌 판정
         feet = player[1] + player_height
         i = 0
@@ -186,8 +195,10 @@ while True:
             Velocity = - 6.0
             On_ground = False
             if stage == 2:
-                if monster_y + monster_height >= 160:
-                    monster_vy = -5.0
+                if monster_y + monster.height >= 160:
+                    monster_dy = -4.0
+                if monster_y2 + monster.height >= 160:
+                    monster_dy2 = -4.0
 
         if stand == 2 and On_ground == False and trap == False:
             Pillar_on[3] = False
@@ -216,19 +227,62 @@ while True:
         
 
         if player[0] + player_width > door_x and player[0] - player_width < door_x:
-            game_stage(2)
+            if stage < len(STAGE_PILLARS):
+                game_stage(stage + 1)
 
-        player_left = player[0] - player_width
-        player_right = player[0] + player_width
-        player_top = player[1] - player_height
-        player_bottom = player[1] + player_height
+        if stage == 2:
+            monster_x += monster_dx * 0.5
+            if monster_x - monster_width > 180:
+                monster_dx = -1
+            if monster_x - monster_width < 20:
+                monster_dx = 1
+
+            monster_x2 += monster_dx2 * 0.3
+            if monster_x2 - monster_width > 180:
+                monster_dx2 = -1
+            if monster_x2 - monster_width < 20:
+                monster_dx2 = 1
+        
+            monster_dy += Gravity
+            monster_y += monster_dy
+            if monster_y + monster.height >= 160:
+                monster_y = 160 - monster.height
+                monster_dy = 0
+
+            monster_dy2 += Gravity
+            monster_y2 += monster_dy2
+            if monster_y2 + monster.height >= 160:
+                monster_y2 = 160 - monster.height
+                monster_dy2 = 0
+
+            player_left = player[0] - player_width
+            player_right = player[0] + player_width
+            player_top = player[1] - player_height
+            player_bottom = player[1] + player_height
+
+            monster_left = monster_x + 3
+            monster_right = monster_x + monster.width - 3
+            monster_top = monster_y + 3
+            monster_bottom = monster_y + monster.height - 3
+
+            monster2_left = monster_x2 + 3
+            monster2_right = monster_x2 + monster.width - 3
+            monster2_top = monster_y2 + 3
+            monster2_bottom = monster_y2 + monster.height - 3
+
+            hit1 = (player_right > monster_left and player_left < monster_right and player_bottom > monster_top and player_top < monster_bottom)
+            hit2 = (player_right > monster2_left and player_left < monster2_right and player_bottom > monster2_top and player_top < monster2_bottom)
+
+            if hit1 or hit2:
+                mode = "dead"
+                dead_timer = 1.0
+                title_pressed = False
 
 
- 
         # 떨어졌을 때
         if after_feet >= 230:
-            reset_game()
             mode = "dead"
+            dead_timer = 1.0
             title_pressed = False
 
         acc -= STEP
@@ -240,7 +294,7 @@ while True:
         draw.text((25, 60), "REGRET TOWER", fill=(230, 70, 50), font_size = 26)
         draw.text((60, 175), "PRESS ANY BUTTON", fill=(255, 255, 255), font_size = 13)
 
-    elif mode == "dead":
+    elif mode == "dead" and dead_timer <= 0:
         draw.rectangle((0, 0, W, H), fill = (60, 10, 5))
         draw.text((45, 60), "GAME OVER", fill = (255, 140, 30), font_size = 26)
         draw.text((60, 175), "PRESS ANY BUTTON", fill=(255, 255, 255), font_size = 13)
@@ -256,20 +310,8 @@ while True:
         if stage == 1:
             img.paste(lava, (0, 240 - 15), lava)
         if stage == 2:
-            monster_x += monster_dx * 3
-            if monster_x - monster_width > 200:
-                monster_dx = -1
-            if monster_x - monster_width < 20:
-                monster_dx = 1
-
-            monster_x2 += monster_dx * -2
-            if monster_x2 - monster_width > 200:
-                monster_dx2 = -1
-            if monster_x2 - monster_width < 20:
-                monster_dx2 = 1
-            
-            img.paste(monster, (int(monster_x), 160 - monster.height), monster)
-            img.paste(monster, (int(monster_x2), 160 - monster.height), monster)
+            img.paste(monster, (int(monster_x), int(monster_y)), monster)
+            img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
       
         
 
@@ -279,8 +321,8 @@ while True:
         
         else:
             knight = player_image
-
-        img.paste(knight, (int(player[0] - player_width), int(player[1] - player_height)), knight)
+        if mode != "dead" or dead_timer > 0.5:
+            img.paste(knight, (int(player[0] - player_width), int(player[1] - player_height)), knight)
     
     disp.image(img)
 
