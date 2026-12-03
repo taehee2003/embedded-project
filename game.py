@@ -96,7 +96,9 @@ STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30)]
 BLOCK= [(60, 140, 75, 155)]
 
 def game_stage(n):
-    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2, monster_alive, monster2_alive
+    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap 
+    global  monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2, monster_alive, monster2_alive
+    global boss_x, boss_y, boss_dx, boss_hp, boss_hurt
     stage = n
     PILLARS = STAGE_PILLARS[n-1]
     door_x, door_y = STAGE_DOOR[n-1] 
@@ -117,6 +119,11 @@ def game_stage(n):
     monster_dy2 = 0
     monster_alive = True
     monster2_alive = True
+    boss_x = 140
+    boss_y = 180 - boss.height
+    boss_dx = -1
+    boss_hp = 3
+    boss_hurt = 0.0
 
 
 
@@ -211,7 +218,8 @@ while True:
 
         # 밟기
         if not DOWN.value and not On_ground:
-            Velocity += Gravity * 3
+            if Velocity < 20.0:
+                Velocity = 20.0
 
         # 기둥함정
         if stand == 2 and On_ground == False and trap == False:
@@ -250,12 +258,34 @@ while True:
                 elif on_block and Velocity < 0 and by1 < player[1] - player_height < by2:
                     player[1] = by2 + player_height
                     Velocity = 0.0
-    
+            
+            if boss_hp > 0:
+                boss_x += boss_dx * (0.4 + (3 - boss_hp) * 0.5)
+                if boss_x > 180:
+                    boss_dx = -1
+                elif boss_x < 100:
+                    boss_dx = 1
+                if boss_hurt > 0:
+                    boss_hurt -= STEP
         
-
         if player[0] + player_width > door_x and player[0] - player_width < door_x:
             if stage < len(STAGE_PILLARS):
                 game_stage(stage + 1)
+
+        player_left = player[0] - player_width
+        player_right = player[0] + player_width
+        player_top = player[1] - player_height
+        player_bottom = player[1] + player_height
+
+        monster_left = monster_x + 3
+        monster_right = monster_x + monster.width - 3
+        monster_top = monster_y + 3
+        monster_bottom = monster_y + monster.height - 3
+
+        monster2_left = monster_x2 + 3
+        monster2_right = monster_x2 + monster.width - 3
+        monster2_top = monster_y2 + 3
+        monster2_bottom = monster_y2 + monster.height - 3
 
         if stage == 2:
             if monster_alive:
@@ -284,20 +314,6 @@ while True:
                     monster_y2 = 160 - monster.height
                     monster_dy2 = 0
 
-            player_left = player[0] - player_width
-            player_right = player[0] + player_width
-            player_top = player[1] - player_height
-            player_bottom = player[1] + player_height
-
-            monster_left = monster_x + 3
-            monster_right = monster_x + monster.width - 3
-            monster_top = monster_y + 3
-            monster_bottom = monster_y + monster.height - 3
-
-            monster2_left = monster_x2 + 3
-            monster2_right = monster_x2 + monster.width - 3
-            monster2_top = monster_y2 + 3
-            monster2_bottom = monster_y2 + monster.height - 3
 
             hit1 = (player_right > monster_left and player_left < monster_right and player_bottom > monster_top and player_top < monster_bottom)
             hit2 = (player_right > monster2_left and player_left < monster2_right and player_bottom > monster2_top and player_top < monster2_bottom)
@@ -320,6 +336,20 @@ while True:
                     dead_timer = 1.0
                     title_pressed = False
 
+        # 보스 맞는 판정
+        elif stage == 3 and boss_hp > 0:
+           hit_boss = (player_right > boss_x + 4 and player_left < boss_x + boss.width - 4 and player_bottom > boss_y + 4 and player_top < boss_y + boss.height -4)
+
+           if hit_boss and boss_hurt <= 0:
+            if Velocity > 0 and before_feet <= boss_y + 10:
+                boss_hp -= 1
+                boss_hurt = 1.5
+                Velocity = -7.0
+            else:
+                mode = "dead"
+                dead_timer = 1.0
+                title_pressed = False
+        
 
         # 떨어졌을 때
         if after_feet >= 230:
@@ -346,7 +376,15 @@ while True:
             draw.rectangle((0, 0, W, H), fill=(120, 20, 25))
             for bx1, by1, bx2, by2 in BLOCK:
                 draw.rectangle((bx1, by1, bx2, by2), fill=(230, 190, 40), outline=(90, 60, 10))
-            img.paste(boss, (int(W/2 - boss_width), int(160 - boss_height)), boss)
+            if boss_hp > 0 and int(boss_hurt * 10) % 2 == 0:
+                img.paste(boss, (int(boss_x), int(boss_y)), boss)
+            
+            draw.text((105, 4), "BOSS", fill=(255, 255, 255), font_size=10)
+            draw.rectangle((60, 16, 180, 24), fill=(40, 0, 0), outline=(255, 255, 255))
+            hp_w = 120 * boss_hp // 3
+            if hp_w > 0:
+                draw.rectangle((61, 17, 60 + hp_w, 23), fill=(230, 40, 40))
+
         else:
             draw.rectangle((0, 0, W, H), fill=(100, 100, 100))
         j = 0
