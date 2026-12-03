@@ -26,14 +26,14 @@ def btn(pin):
 
 LEFT, RIGHT = btn(board.D27), btn(board.D23)
 JUMP = btn(board.D6)
-ATTACK = btn(board.D5)
+DOWN = btn(board.D5)
 
 # 시작화면
 mode = "title"
 title_pressed = False
 
 def any_button():
-    return (not JUMP.value) or (not ATTACK.value)
+    return (not JUMP.value) or (not DOWN.value)
 
 #플레이어
 player_image = Image.open("assets/knight_small.png").convert("RGBA")
@@ -67,10 +67,16 @@ door.thumbnail((30, 30))
 lava = Image.open("assets/lava.png").convert("RGBA")
 lava = lava.resize((240, 15))
 
+#괴물
 monster = Image.open("assets/monster.png").convert("RGBA")
 monster.thumbnail((30, 30))
 monster_width = monster.width // 2
 monster_height = monster.height // 2
+
+#보스
+boss = Image.open("assets/boss.png").convert("RGBA")
+boss_width = boss.width // 2
+boss_height = boss.height // 2
 
 # 스테이지 별 배경
 STAGE_PILLARS = [
@@ -89,7 +95,7 @@ STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height
 STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30)]
 
 def game_stage(n):
-    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2
+    global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap, monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2, monster_alive, monster2_alive
     stage = n
     PILLARS = STAGE_PILLARS[n-1]
     door_x, door_y = STAGE_DOOR[n-1] 
@@ -108,6 +114,8 @@ def game_stage(n):
     monster_y2 = 160 - monster.height
     monster_dy = 0
     monster_dy2 = 0
+    monster_alive = True
+    monster2_alive = True
 
 
 
@@ -192,7 +200,7 @@ while True:
 
         # 점프
         if not JUMP.value and On_ground:
-            Velocity = - 6.0
+            Velocity = - 6.5
             On_ground = False
             if stage == 2:
                 if monster_y + monster.height >= 160:
@@ -200,6 +208,11 @@ while True:
                 if monster_y2 + monster.height >= 160:
                     monster_dy2 = -4.0
 
+        # 밟기
+        if not DOWN.value and not On_ground:
+            Velocity += Gravity * 3
+
+        # 기둥함정
         if stand == 2 and On_ground == False and trap == False:
             Pillar_on[3] = False
             timer = 0.8
@@ -231,29 +244,31 @@ while True:
                 game_stage(stage + 1)
 
         if stage == 2:
-            monster_x += monster_dx * 0.5
-            if monster_x - monster_width > 180:
-                monster_dx = -1
-            if monster_x - monster_width < 20:
-                monster_dx = 1
+            if monster_alive:
+                monster_x += monster_dx * 0.5
+                if monster_x - monster_width > 180:
+                    monster_dx = -1
+                if monster_x - monster_width < 20:
+                    monster_dx = 1
 
-            monster_x2 += monster_dx2 * 0.3
-            if monster_x2 - monster_width > 180:
-                monster_dx2 = -1
-            if monster_x2 - monster_width < 20:
-                monster_dx2 = 1
+                monster_dy += Gravity
+                monster_y += monster_dy
+                if monster_y + monster.height >= 160:
+                    monster_y = 160 - monster.height
+                    monster_dy = 0
+
+            if monster2_alive:
+                monster_x2 += monster_dx2 * 0.3
+                if monster_x2 - monster_width > 180:
+                    monster_dx2 = -1
+                if monster_x2 - monster_width < 20:
+                    monster_dx2 = 1
         
-            monster_dy += Gravity
-            monster_y += monster_dy
-            if monster_y + monster.height >= 160:
-                monster_y = 160 - monster.height
-                monster_dy = 0
-
-            monster_dy2 += Gravity
-            monster_y2 += monster_dy2
-            if monster_y2 + monster.height >= 160:
-                monster_y2 = 160 - monster.height
-                monster_dy2 = 0
+                monster_dy2 += Gravity
+                monster_y2 += monster_dy2
+                if monster_y2 + monster.height >= 160:
+                    monster_y2 = 160 - monster.height
+                    monster_dy2 = 0
 
             player_left = player[0] - player_width
             player_right = player[0] + player_width
@@ -273,10 +288,23 @@ while True:
             hit1 = (player_right > monster_left and player_left < monster_right and player_bottom > monster_top and player_top < monster_bottom)
             hit2 = (player_right > monster2_left and player_left < monster2_right and player_bottom > monster2_top and player_top < monster2_bottom)
 
-            if hit1 or hit2:
-                mode = "dead"
-                dead_timer = 1.0
-                title_pressed = False
+            if hit1 and monster_alive:
+                if Velocity > 0 and before_feet <= monster_top + 6:
+                    monster_alive = False
+                    Velocity = -2.0
+                else:
+                    mode = "dead"
+                    dead_timer = 1.0
+                    title_pressed = False
+
+            if hit2 and monster2_alive:
+                if Velocity > 0 and before_feet <= monster2_top + 6:
+                    monster2_alive = False
+                    Velocity = -2.0
+                else:
+                    mode = "dead"
+                    dead_timer = 1.0
+                    title_pressed = False
 
 
         # 떨어졌을 때
@@ -300,19 +328,29 @@ while True:
         draw.text((60, 175), "PRESS ANY BUTTON", fill=(255, 255, 255), font_size = 13)
 
     else:
-        draw.rectangle((0, 0, W, H), fill=(100, 100, 100))
+        if stage == 3:
+            draw.rectangle((0, 0, W, H), fill=(120, 20, 25))
+            img.paste(boss, (int(W/2 - boss_width), int(160 - boss_height)), boss)
+        else:
+            draw.rectangle((0, 0, W, H), fill=(100, 100, 100))
         j = 0
         for x1, y1, x2 in PILLARS:
             if Pillar_on[j]:
-                draw.rectangle((x1, y1, x2, H), fill=(150, 150, 150))
+                if stage == 3:
+                    draw.rectangle((x1, y1, x2, H), fill=(60, 15, 20))
+                else:
+                     draw.rectangle((x1, y1, x2, H), fill=(150, 150, 150))
             j += 1
-        img.paste(door, (door_x, door_y), door)
-        if stage == 1:
-            img.paste(lava, (0, 240 - 15), lava)
-        if stage == 2:
-            img.paste(monster, (int(monster_x), int(monster_y)), monster)
-            img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
-      
+            img.paste(door, (door_x, door_y), door)
+            if stage == 1:
+                img.paste(lava, (0, 240 - 15), lava)
+            if stage == 2:
+                if monster_alive:
+                    img.paste(monster, (int(monster_x), int(monster_y)), monster)
+                if monster2_alive:
+                    img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
+    
+              
         
 
         # 기사
