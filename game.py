@@ -78,6 +78,11 @@ boss = Image.open("assets/boss.png").convert("RGBA")
 boss_width = boss.width // 2
 boss_height = boss.height // 2
 
+princess = Image.open("assets/princess.png").convert("RGBA")
+princess_width = princess.width // 2
+princess_height = princess.height // 2
+
+
 # 스테이지 별 배경
 STAGE_PILLARS = [
     [(210, 200, W),
@@ -89,10 +94,12 @@ STAGE_PILLARS = [
 
     [(0,160, W)],
 
+    [(0, 180, W)],
+
     [(0, 180, W)]
 ]
-STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height), (20, 180 - player_height)]
-STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30)]
+STAGE_START = [(225, 200 - player_height), (W - player_width, 160 -player_height), (20, 180 - player_height), (20, 180 - player_height)]
+STAGE_DOOR = [(2, 3), (5, 160 - 30), (W - 25, 180 - 30), (-100, -100)]
 BLOCK= [(60, 140, 75, 155)]
 
 def game_stage(n):
@@ -218,8 +225,8 @@ while True:
 
         # 밟기
         if not DOWN.value and not On_ground:
-            if Velocity < 20.0:
-                Velocity = 20.0
+            if Velocity < 15.0:
+                Velocity = 15.0
 
         # 기둥함정
         if stand == 2 and On_ground == False and trap == False:
@@ -385,8 +392,12 @@ while True:
             if hp_w > 0:
                 draw.rectangle((61, 17, 60 + hp_w, 23), fill=(230, 40, 40))
 
+        if stage == 4:
+            draw.rectangle((0, 0, W, H), fill=(250, 150, 90))
+
         else:
             draw.rectangle((0, 0, W, H), fill=(100, 100, 100))
+
         j = 0
         for x1, y1, x2 in PILLARS:
             if Pillar_on[j]:
@@ -403,9 +414,8 @@ while True:
                     img.paste(monster, (int(monster_x), int(monster_y)), monster)
                 if monster2_alive:
                     img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
-    
-              
-        
+            if stage == 4:
+                img.paste(princess, (190, 180 - princess.height), princess)
 
         # 기사
         if facing < 0:
