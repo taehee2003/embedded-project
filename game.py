@@ -78,9 +78,11 @@ boss = Image.open("assets/boss.png").convert("RGBA")
 boss_width = boss.width // 2
 boss_height = boss.height // 2
 
+#공주
 princess = Image.open("assets/princess.png").convert("RGBA")
 princess_width = princess.width // 2
 princess_height = princess.height // 2
+
 
 
 # 스테이지 별 배경
@@ -105,7 +107,7 @@ BLOCK= [(60, 140, 75, 155)]
 def game_stage(n):
     global stage, PILLARS, player, door_x, door_y, Velocity, On_ground, stand, timer, trap 
     global  monster_x, monster_x2, monster_dx, monster_dx2, monster_y, monster_y2, monster_dy, monster_dy2, monster_alive, monster2_alive
-    global boss_x, boss_y, boss_dx, boss_hp, boss_hurt
+    global boss_x, boss_y, boss_dx, boss_hp, boss_hurt, fake_princess
     stage = n
     PILLARS = STAGE_PILLARS[n-1]
     door_x, door_y = STAGE_DOOR[n-1] 
@@ -131,6 +133,7 @@ def game_stage(n):
     boss_dx = -1
     boss_hp = 3
     boss_hurt = 0.0
+    fake_princess = False
 
 
 
@@ -167,7 +170,7 @@ while True:
             continue
         
         # 사망 화면
-        if mode == "dead":
+        if mode == "dead" or mode == "success":
             if dead_timer > 0:
                 dead_timer -= STEP
             elif any_button():
@@ -224,9 +227,13 @@ while True:
                     monster_dy2 = -4.0
 
         # 밟기
-        if not DOWN.value and not On_ground:
-            if Velocity < 15.0:
+        if not DOWN.value:
+            if not down_pressed and not On_ground:
                 Velocity = 15.0
+            down_pressed = True
+        else:
+            down_pressed = False
+                
 
         # 기둥함정
         if stand == 2 and On_ground == False and trap == False:
@@ -277,7 +284,8 @@ while True:
         
         if player[0] + player_width > door_x and player[0] - player_width < door_x:
             if stage < len(STAGE_PILLARS):
-                game_stage(stage + 1)
+                if stage != 3 or boss_hp == 0:
+                    game_stage(stage + 1)
 
         player_left = player[0] - player_width
         player_right = player[0] + player_width
@@ -296,7 +304,7 @@ while True:
 
         if stage == 2:
             if monster_alive:
-                monster_x += monster_dx * 0.5
+                monster_x += monster_dx * 0.7
                 if monster_x - monster_width > 180:
                     monster_dx = -1
                 if monster_x - monster_width < 20:
@@ -309,7 +317,7 @@ while True:
                     monster_dy = 0
 
             if monster2_alive:
-                monster_x2 += monster_dx2 * 0.3
+                monster_x2 += monster_dx2 * 0.5
                 if monster_x2 - monster_width > 180:
                     monster_dx2 = -1
                 if monster_x2 - monster_width < 20:
@@ -321,7 +329,7 @@ while True:
                     monster_y2 = 160 - monster.height
                     monster_dy2 = 0
 
-
+            #괴물 충돌 판정
             hit1 = (player_right > monster_left and player_left < monster_right and player_bottom > monster_top and player_top < monster_bottom)
             hit2 = (player_right > monster2_left and player_left < monster2_right and player_bottom > monster2_top and player_top < monster2_bottom)
 
@@ -344,7 +352,7 @@ while True:
                     title_pressed = False
 
         # 보스 맞는 판정
-        elif stage == 3 and boss_hp > 0:
+        if stage == 3 and boss_hp > 0:
            hit_boss = (player_right > boss_x + 4 and player_left < boss_x + boss.width - 4 and player_bottom > boss_y + 4 and player_top < boss_y + boss.height -4)
 
            if hit_boss and boss_hurt <= 0:
@@ -357,6 +365,18 @@ while True:
                 dead_timer = 1.0
                 title_pressed = False
         
+        #가짜 공주 판정
+        if stage == 4:
+            fake_hit = (player_right > 150 + 3 and player_left < 150 + princess.width - 3 and player_bottom > 180 - princess.height + 3)
+            if fake_hit:
+                fake_princess = True
+                mode = "dead"
+                dead_timer = 1.5
+                title_pressed = False
+            elif player_right > 220:
+                mode = "success"
+                dead_timer = 1.0
+                title_pressed = False
 
         # 떨어졌을 때
         if after_feet >= 230:
@@ -378,6 +398,10 @@ while True:
         draw.text((45, 60), "GAME OVER", fill = (255, 140, 30), font_size = 26)
         draw.text((60, 175), "PRESS ANY BUTTON", fill=(255, 255, 255), font_size = 13)
 
+    elif mode == "success" and dead_timer <= 0:
+        draw.rectangle((0, 0, W, H), fill = (30, 40, 110))
+        draw.text((60, 60), "SUCCESS!", fill = (255, 215, 70), font_size = 26)
+        draw.text((60, 175), "PRESS ANY BUTTON", fill=(255, 255, 255), font_size = 13)
     else:
         if stage == 3:
             draw.rectangle((0, 0, W, H), fill=(120, 20, 25))
@@ -392,7 +416,7 @@ while True:
             if hp_w > 0:
                 draw.rectangle((61, 17, 60 + hp_w, 23), fill=(230, 40, 40))
 
-        if stage == 4:
+        elif stage == 4:
             draw.rectangle((0, 0, W, H), fill=(250, 150, 90))
 
         else:
@@ -406,16 +430,21 @@ while True:
                 else:
                      draw.rectangle((x1, y1, x2, H), fill=(150, 150, 150))
             j += 1
-            img.paste(door, (door_x, door_y), door)
-            if stage == 1:
-                img.paste(lava, (0, 240 - 15), lava)
-            if stage == 2:
-                if monster_alive:
-                    img.paste(monster, (int(monster_x), int(monster_y)), monster)
-                if monster2_alive:
-                    img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
-            if stage == 4:
-                img.paste(princess, (190, 180 - princess.height), princess)
+        img.paste(door, (door_x, door_y), door)
+        if stage == 1:
+            img.paste(lava, (0, 240 - 15), lava)
+        if stage == 2:
+            if monster_alive:
+                img.paste(monster, (int(monster_x), int(monster_y)), monster)
+            if monster2_alive:
+                img.paste(monster, (int(monster_x2), int(monster_y2)), monster)
+        if stage == 4:
+            if fake_princess:
+                img.paste(monster, (150, 180 - monster.height), monster)
+            else:
+                img.paste(princess, (150, 180 - princess.height), princess)
+            if fake_princess or player[0] - player_width > 150 + princess.width:
+                img.paste(princess, (220, 180- princess.height), princess)
 
         # 기사
         if facing < 0:
